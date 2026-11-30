@@ -129,7 +129,7 @@ func renderTasks(w io.Writer, prID int, tasks []api.PullRequestTask, state strin
 	for _, t := range tasks {
 		author := "Unknown"
 		if t.Creator != nil {
-			author = getUserDisplayName(t.Creator)
+			author = output.StripControl(getUserDisplayName(t.Creator))
 		}
 		created := ""
 		if t.CreatedOn != nil {
@@ -141,7 +141,7 @@ func renderTasks(w io.Writer, prID int, tasks []api.PullRequestTask, state strin
 		}
 		text := ""
 		if t.Content != nil {
-			text = strings.Join(strings.Fields(t.Content.Raw), " ")
+			text = strings.Join(strings.Fields(output.StripControl(t.Content.Raw)), " ")
 		}
 		fmt.Fprintf(w, "%-12d %-11s %-20s %-16s %-10s %s\n", t.ID, t.State, truncate(author, 20), created, comment, text)
 	}
@@ -182,7 +182,7 @@ func (cmd *TasksStateCmd) Run(ctx context.Context) error {
 		task, err := prCtx.Client.PullRequests.SetTaskState(ctx, prCtx.Workspace, prCtx.Repository, prID, id, state)
 		if err != nil {
 			failed++
-			fmt.Fprintf(os.Stderr, "✗ task %d: %v\n", id, err)
+			fmt.Fprintf(os.Stderr, "✗ task %d: %s\n", id, output.StripControl(err.Error()))
 			continue
 		}
 		updated = append(updated, *task)

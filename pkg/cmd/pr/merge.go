@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/carlosarraes/bt/pkg/api"
+	"github.com/carlosarraes/bt/pkg/output"
 )
 
 type MergeCmd struct {
@@ -252,7 +253,7 @@ func mergeErrorDetail(e *api.BitbucketError) string {
 			parts = append(parts, "data: "+string(data))
 		}
 	}
-	return strings.Join(parts, "; ")
+	return output.StripControl(strings.Join(parts, "; "))
 }
 
 func getUserDisplayName(user *api.User) string {

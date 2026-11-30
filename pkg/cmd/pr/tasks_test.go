@@ -112,3 +112,15 @@ func TestParseTaskIDs(t *testing.T) {
 	_, err = parseTaskIDs(nil)
 	assert.Error(t, err)
 }
+
+func TestTasksList_StripsTerminalEscapes(t *testing.T) {
+	useTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"values":[{"id":1,"state":"UNRESOLVED","content":{"raw":"fix \u001b]52;c;ZXZpbA==\u0007this\u009b"},"creator":{"display_name":"Ana\u001b[2J"}}]}`)
+	})
+	var out bytes.Buffer
+	require.NoError(t, (&TasksListCmd{PRID: "1", Output: "table", Out: &out}).Run(context.Background()))
+	assert.NotContains(t, out.String(), "\x1b")
+	assert.NotContains(t, out.String(), "\a")
+	assert.NotContains(t, out.String(), "\u009b")
+	assert.Contains(t, out.String(), "Ana[2J")
+}

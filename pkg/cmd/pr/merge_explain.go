@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/carlosarraes/bt/pkg/api"
+	"github.com/carlosarraes/bt/pkg/output"
 )
 
 const (
@@ -350,6 +351,7 @@ func renderMergeReport(w io.Writer, r *MergeReport) {
 			marker = "? " + strings.ToLower(c.Status)
 		}
 		text, hint := describeCheck(c, r.PullRequestID)
+		text = output.StripControl(text)
 		if c.Status == api.MergeCheckPending && c.Blocking {
 			text += " (blocking)"
 		}
@@ -384,7 +386,7 @@ func renderMergeReport(w io.Writer, r *MergeReport) {
 func renderFallbackReport(w io.Writer, r *MergeReport) {
 	fb := r.Fallback
 	id := r.PullRequestID
-	fmt.Fprintf(w, "Merge readiness for pull request #%d (fallback, not the mergeability API: %s).\n", id, r.FallbackReason)
+	fmt.Fprintf(w, "Merge readiness for pull request #%d (fallback, not the mergeability API: %s).\n", id, output.StripControl(r.FallbackReason))
 	fmt.Fprintln(w, "Assembled from tasks, comments, reviewers and build statuses; it cannot tell which rules are enforced.")
 
 	if fb.State != "" && fb.State != "OPEN" {
@@ -410,13 +412,13 @@ func renderFallbackReport(w io.Writer, r *MergeReport) {
 		fmt.Fprintf(w, "  ✗ changes requested by %s\n", plural(fb.ChangesRequested, "reviewer", "reviewers"))
 	}
 	if len(fb.FailedBuilds) > 0 {
-		fmt.Fprintf(w, "  ✗ failing builds: %s\n                 → bt pr checks %d\n", strings.Join(fb.FailedBuilds, ", "), id)
+		fmt.Fprintf(w, "  ✗ failing builds: %s\n                 → bt pr checks %d\n", output.StripControl(strings.Join(fb.FailedBuilds, ", ")), id)
 	}
 	if len(fb.PendingBuilds) > 0 {
-		fmt.Fprintf(w, "  … in-progress builds: %s\n", strings.Join(fb.PendingBuilds, ", "))
+		fmt.Fprintf(w, "  … in-progress builds: %s\n", output.StripControl(strings.Join(fb.PendingBuilds, ", ")))
 	}
 	fmt.Fprintln(w, "  ? merge conflicts: not checked by the fallback")
 	for _, e := range fb.Errors {
-		fmt.Fprintf(w, "  ! could not fetch %s\n", e)
+		fmt.Fprintf(w, "  ! could not fetch %s\n", output.StripControl(e))
 	}
 }
