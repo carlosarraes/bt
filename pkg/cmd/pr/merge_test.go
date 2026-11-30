@@ -173,10 +173,19 @@ func TestMergeCmd_handleMergeAPIError(t *testing.T) {
 			want: "pull request not found or repository not accessible",
 		},
 		{
-			name: "409 error",
+			name: "409 error with Bitbucket message",
 			err: &api.BitbucketError{
 				StatusCode: 409,
-				Message:    "Conflict",
+				Message:    "1 failed merge check",
+				Data:       map[string]interface{}{"merge_checks": []interface{}{"resolved_tasks"}},
+			},
+			want: `pull request cannot be merged: 1 failed merge check; data: {"merge_checks":["resolved_tasks"]}`,
+		},
+		{
+			name: "409 error with generic body",
+			err: &api.BitbucketError{
+				StatusCode: 409,
+				Message:    "HTTP 409 error",
 			},
 			want: "pull request cannot be merged (conflicts or checks failed)",
 		},

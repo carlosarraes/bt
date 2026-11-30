@@ -1,12 +1,15 @@
 package pr
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/carlosarraes/bt/pkg/api"
-	"github.com/carlosarraes/bt/pkg/cmd/shared"
 )
 
 type MergeCmd struct {
@@ -15,33 +18,32 @@ type MergeCmd struct {
 	DeleteBranch bool   `help:"Delete source branch after merge"`
 	Auto         bool   `help:"Automatically merge when checks pass"`
 	Force        bool   `short:"f" help:"Skip confirmation prompt"`
+	Explain      bool   `help:"Show which merge checks pass or fail without merging"`
 	Message      string `short:"m" help:"Custom merge commit message"`
 	Output       string `short:"o" help:"Output format (table, json, yaml)" enum:"table,json,yaml" default:"table"`
 	NoColor      bool
 	Workspace    string `help:"Bitbucket workspace (defaults to git remote or config)"`
 	Repository   string `help:"Repository name (defaults to git remote)"`
+	Out          io.Writer
 }
 
 func (cmd *MergeCmd) Run(ctx context.Context) error {
-	prCtx, err := shared.NewCommandContext(ctx, cmd.Output, cmd.NoColor)
-	if err != nil {
-		return err
-	}
-
-	if cmd.Workspace != "" {
-		prCtx.Workspace = cmd.Workspace
-	}
-	if cmd.Repository != "" {
-		prCtx.Repository = cmd.Repository
-	}
-
-	if err := prCtx.ValidateWorkspaceAndRepo(); err != nil {
-		return err
-	}
-
 	prID, err := cmd.ParsePRID()
 	if err != nil {
 		return fmt.Errorf("invalid pull request ID '%s': %w", cmd.PRID, err)
+	}
+
+	prCtx, err := openPRContext(ctx, cmd.Output, cmd.NoColor, cmd.Workspace, cmd.Repository)
+	if err != nil {
+		return err
+	}
+
+	if cmd.Explain {
+		report, err := buildMergeReport(ctx, prCtx.Client, prCtx.Workspace, prCtx.Repository, prID)
+		if err != nil {
+			return err
+		}
+		return cmd.outputReport(prCtx, report)
 	}
 
 	pr, err := prCtx.Client.PullRequests.GetPullRequest(ctx, prCtx.Workspace, prCtx.Repository, prID)
@@ -74,7 +76,7 @@ func (cmd *MergeCmd) Run(ctx context.Context) error {
 
 	mergedPR, err := prCtx.Client.PullRequests.MergePullRequest(ctx, prCtx.Workspace, prCtx.Repository, prID, mergeRequest)
 	if err != nil {
-		return handleMergeAPIError(err)
+		return cmd.explainMergeFailure(ctx, prCtx, prID, err)
 	}
 
 	if cmd.DeleteBranch && !mergedPR.CloseSourceBranch {
@@ -173,20 +175,84 @@ func (cmd *MergeCmd) formatTable(prCtx *PRContext, pr *api.PullRequest) error {
 	return nil
 }
 
+func (cmd *MergeCmd) outputReport(prCtx *PRContext, report *MergeReport) error {
+	switch cmd.Output {
+	case "json", "yaml":
+		return prCtx.Formatter.Format(report)
+	default:
+		renderMergeReport(writerOrStdout(cmd.Out), report)
+		return nil
+	}
+}
+
+// explainMergeFailure attaches the merge-check report to a rejected merge. The
+// merge is never retried; the report comes from read-only endpoints.
+func (cmd *MergeCmd) explainMergeFailure(ctx context.Context, prCtx *PRContext, prID int, mergeErr error) error {
+	baseErr := handleMergeAPIError(mergeErr)
+
+	var bbErr *api.BitbucketError
+	if !errors.As(mergeErr, &bbErr) || bbErr.Type != api.ErrorTypeValidation {
+		return baseErr
+	}
+
+	report, err := buildMergeReport(ctx, prCtx.Client, prCtx.Workspace, prCtx.Repository, prID)
+	if err != nil {
+		return fmt.Errorf("%w\n(could not load merge checks: %v)", baseErr, err)
+	}
+
+	if cmd.Output == "json" || cmd.Output == "yaml" {
+		if ferr := prCtx.Formatter.Format(report); ferr != nil {
+			return fmt.Errorf("%w\n(could not format merge checks: %v)", baseErr, ferr)
+		}
+		return baseErr
+	}
+
+	var buf bytes.Buffer
+	renderMergeReport(&buf, report)
+	return fmt.Errorf("%w\n\n%s", baseErr, strings.TrimRight(buf.String(), "\n"))
+}
+
 func handleMergeAPIError(err error) error {
-	if bitbucketErr, ok := err.(*api.BitbucketError); ok {
+	var bitbucketErr *api.BitbucketError
+	if errors.As(err, &bitbucketErr) {
+		detail := mergeErrorDetail(bitbucketErr)
 		switch bitbucketErr.StatusCode {
 		case 404:
 			return fmt.Errorf("pull request not found or repository not accessible")
 		case 409:
-			return fmt.Errorf("pull request cannot be merged (conflicts or checks failed)")
+			if detail == "" {
+				return fmt.Errorf("pull request cannot be merged (conflicts or checks failed)")
+			}
+			return fmt.Errorf("pull request cannot be merged: %s", detail)
 		case 422:
 			return fmt.Errorf("pull request is not in a mergeable state")
 		default:
-			return fmt.Errorf("merge failed: %s", bitbucketErr.Message)
+			if detail == "" {
+				detail = bitbucketErr.Message
+			}
+			return fmt.Errorf("merge failed: %s", detail)
 		}
 	}
 	return fmt.Errorf("failed to merge pull request: %w", err)
+}
+
+// mergeErrorDetail returns Bitbucket's own explanation (message, detail and the
+// structured error.data), skipping the generic text bt substitutes when the
+// response body is not a Bitbucket error object.
+func mergeErrorDetail(e *api.BitbucketError) string {
+	var parts []string
+	if e.Message != "" && !strings.HasPrefix(e.Message, "HTTP ") {
+		parts = append(parts, e.Message)
+	}
+	if e.Detail != "" && e.Detail != e.Message && !strings.HasPrefix(e.Detail, "{") {
+		parts = append(parts, e.Detail)
+	}
+	if len(e.Data) > 0 {
+		if data, err := json.Marshal(e.Data); err == nil {
+			parts = append(parts, "data: "+string(data))
+		}
+	}
+	return strings.Join(parts, "; ")
 }
 
 func getUserDisplayName(user *api.User) string {

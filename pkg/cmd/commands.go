@@ -315,6 +315,7 @@ type PRCmd struct {
 	Comments      PRCommentsCmd      `cmd:""`
 	Resolve       PRResolveCmd       `cmd:"" help:"Resolve comment threads"`
 	Unresolve     PRUnresolveCmd     `cmd:"" help:"Reopen resolved comment threads"`
+	Tasks         PRTasksCmd         `cmd:"" help:"List, resolve and reopen pull request tasks"`
 	ReviewHistory PRReviewHistoryCmd `cmd:"review-history" help:"Collect an author's comments across all PRs in the repo"`
 	Merge         PRMergeCmd         `cmd:""`
 	Checkout      PRCheckoutCmd      `cmd:""`
@@ -665,6 +666,54 @@ func (p *PRUnresolveCmd) Run(ctx context.Context) error {
 	return cmd.Run(ctx)
 }
 
+type PRTasksCmd struct {
+	List    PRTasksListCmd    `cmd:"" help:"List tasks on a pull request"`
+	Resolve PRTasksResolveCmd `cmd:"" help:"Resolve one or more tasks"`
+	Reopen  PRTasksReopenCmd  `cmd:"" help:"Reopen one or more resolved tasks"`
+}
+
+type PRTasksListCmd struct {
+	PRID       string `arg:"" help:"Pull request ID (number)"`
+	State      string `help:"Only show tasks in this state (unresolved, resolved)" enum:"unresolved,resolved," default:""`
+	Output     string `short:"o" help:"Output format (table, json, yaml)" enum:"table,json,yaml" default:"table"`
+	Workspace  string `help:"Bitbucket workspace (defaults to git remote or config)"`
+	Repository string `help:"Repository name (defaults to git remote)"`
+}
+
+func (p *PRTasksListCmd) Run(ctx context.Context) error {
+	cmd := &pr.TasksListCmd{PRID: p.PRID, State: p.State, Output: p.Output,
+		NoColor: shared.GetNoColor(ctx), Workspace: p.Workspace, Repository: p.Repository}
+	return cmd.Run(ctx)
+}
+
+type PRTasksResolveCmd struct {
+	PRID       string   `arg:"" help:"Pull request ID (number)"`
+	TaskIDs    []string `arg:"" name:"task-id" help:"IDs of the tasks to resolve"`
+	Output     string   `short:"o" help:"Output format (table, json, yaml)" enum:"table,json,yaml" default:"table"`
+	Workspace  string   `help:"Bitbucket workspace (defaults to git remote or config)"`
+	Repository string   `help:"Repository name (defaults to git remote)"`
+}
+
+func (p *PRTasksResolveCmd) Run(ctx context.Context) error {
+	cmd := &pr.TasksStateCmd{PRID: p.PRID, TaskIDs: p.TaskIDs, Output: p.Output,
+		NoColor: shared.GetNoColor(ctx), Workspace: p.Workspace, Repository: p.Repository}
+	return cmd.Run(ctx)
+}
+
+type PRTasksReopenCmd struct {
+	PRID       string   `arg:"" help:"Pull request ID (number)"`
+	TaskIDs    []string `arg:"" name:"task-id" help:"IDs of the tasks to reopen"`
+	Output     string   `short:"o" help:"Output format (table, json, yaml)" enum:"table,json,yaml" default:"table"`
+	Workspace  string   `help:"Bitbucket workspace (defaults to git remote or config)"`
+	Repository string   `help:"Repository name (defaults to git remote)"`
+}
+
+func (p *PRTasksReopenCmd) Run(ctx context.Context) error {
+	cmd := &pr.TasksStateCmd{PRID: p.PRID, TaskIDs: p.TaskIDs, Reopen: true, Output: p.Output,
+		NoColor: shared.GetNoColor(ctx), Workspace: p.Workspace, Repository: p.Repository}
+	return cmd.Run(ctx)
+}
+
 type PRCommentsCmd struct {
 	PRID       string `arg:"" help:"Pull request ID (number)"`
 	Output     string `short:"o" help:"Output format (table, json, yaml)" enum:"table,json,yaml" default:"table"`
@@ -721,6 +770,7 @@ type PRMergeCmd struct {
 	DeleteBranch bool   `help:"Delete source branch after merge"`
 	Auto         bool   `help:"Automatically merge when checks pass"`
 	Force        bool   `short:"f" help:"Skip confirmation prompt"`
+	Explain      bool   `help:"Explain which merge checks pass or fail, without merging (read-only)"`
 	Message      string `short:"m" help:"Custom merge commit message"`
 	Output       string `short:"o" help:"Output format (table, json, yaml)" enum:"table,json,yaml" default:"table"`
 	Workspace    string `help:"Bitbucket workspace (defaults to git remote or config)"`
@@ -736,6 +786,7 @@ func (p *PRMergeCmd) Run(ctx context.Context) error {
 		DeleteBranch: p.DeleteBranch,
 		Auto:         p.Auto,
 		Force:        p.Force,
+		Explain:      p.Explain,
 		Message:      p.Message,
 		Output:       p.Output,
 		NoColor:      noColor,

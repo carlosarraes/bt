@@ -74,7 +74,7 @@ func TestLLMHelpDocumentsKeyFlags(t *testing.T) {
 		{
 			name: "pr",
 			help: prLLMHelpText(),
-			want: []string{"--reply-to", "--comments", "--author", "--file", "--line"},
+			want: []string{"--reply-to", "--comments", "--author", "--file", "--line", "--explain", "tasks resolve"},
 		},
 		{
 			name: "run",

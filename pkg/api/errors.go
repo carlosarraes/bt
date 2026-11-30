@@ -30,6 +30,8 @@ type BitbucketError struct {
 	StatusCode int       `json:"status_code"`
 	RequestID  string    `json:"request_id,omitempty"`
 	Raw        string    `json:"raw,omitempty"`
+	// Data carries the structured "error.data" object, e.g. which merge checks failed.
+	Data map[string]interface{} `json:"data,omitempty"`
 }
 
 // Error implements the error interface
@@ -101,6 +103,7 @@ func ParseError(resp *http.Response) error {
 			StatusCode: resp.StatusCode,
 			RequestID:  getRequestID(resp),
 			Raw:        string(body),
+			Data:       apiError.Error.Data,
 		}
 	}
 

@@ -131,6 +131,8 @@ bt pr view 42                    # PR details
 bt pr review 42 --approve        # Approve PR
 bt pr comment 42 -b "LGTM!"     # Add comment
 bt pr comments 42                # Read all comments
+bt pr tasks list 42              # PR tasks (open and resolved)
+bt pr merge --explain 42         # Why a merge is blocked, without merging
 bt pr merge 42                   # Merge PR
 bt pr checkout 42                # Switch to PR branch
 bt pr status                     # Your PR dashboard
@@ -595,6 +597,13 @@ bt pr comments 42 --author rafael         # Author: name/nickname substring, or 
 bt pr resolve 42 1001 1002                # Resolve threads by root comment ID
 bt pr resolve 42 --all-from rafael        # Resolve every open thread that author started
 bt pr unresolve 42 1001                   # Reopen a resolved thread
+
+# Tasks (task IDs are 64-bit; get them from 'tasks list')
+bt pr tasks list 42                       # All tasks: id, state, author, age, text, related comment
+bt pr tasks list 42 --state unresolved    # Only open tasks (--state resolved for done ones)
+bt pr tasks list 42 -o json               # Full task objects
+bt pr tasks resolve 42 77357397 77357398  # Resolve tasks (IDs required; no resolve-all)
+bt pr tasks reopen 42 77357397            # Reopen a resolved task
 bt pr comment 42 -b "Great work!"         # Add a top-level comment
 bt pr comment 42 --reply-to 12344 -b "Done"        # Reply in-thread to comment 12344
 bt pr comment 42 --file src/auth.go --line 15 -b "Extract this"  # Inline comment
@@ -617,7 +626,9 @@ bt pr edit 42 --image a.png --image b.png # Upload images and append to descript
 bt pr ready 42                            # Mark draft as ready
 
 # Lifecycle
-bt pr merge 42                            # Merge PR
+bt pr merge --explain 42                  # Read-only: which merge checks fail/block (never merges)
+bt pr merge --explain 42 -o json          # Structured checks (or fallback counts)
+bt pr merge 42                            # Merge PR; on rejection prints the same explanation
 bt pr merge 42 --squash --delete-branch  # Squash merge with cleanup
 bt pr merge 42 --auto -m "msg" -f         # Merge when checks pass, custom message, no prompt
 bt pr close 42 -c "Superseded" --delete-branch  # Decline PR
@@ -652,6 +663,8 @@ gh pr status   → bt pr status
 # bt-only (no gh equivalent)
 bt pr comments         # gh reads comments via 'gh pr view --comments' only
 bt pr review-history   # Mine one author's comments across every PR
+bt pr tasks            # List/resolve/reopen PR tasks
+bt pr merge --explain  # Merge-check explanation (Bitbucket mergeability API)
 bt pr report           # SonarCloud coverage/issues for a PR
 ` + "```" + `
 

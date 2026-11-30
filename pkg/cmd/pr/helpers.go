@@ -13,6 +13,10 @@ import (
 
 type PRContext = shared.CommandContext
 
+// newCommandContext builds the auth/config-backed context; tests replace it to
+// point commands at an httptest server.
+var newCommandContext = shared.NewCommandContext
+
 // maxBranchLookupPages bounds the scan for a branch's pull request. The search
 // exits on the first match, so this only matters for branches with no open PR.
 const maxBranchLookupPages = 10
