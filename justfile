@@ -4,9 +4,9 @@
 binary_name := "bt"
 build_dir := "./build"
 cmd_dir := "./cmd/bt"
-pkg_list := `go list ./... | grep -v /vendor/`
-test_packages := `go list ./... | grep -v /vendor/ | grep -v /test/integration`
-integration_test_packages := `go list ./test/integration/...`
+pkg_list := `go list ./... | grep -v /vendor/ | tr "\n" " "`
+test_packages := `go list ./... | grep -v /vendor/ | grep -v /test/integration | tr "\n" " "`
+integration_test_packages := `go list ./test/integration/... | tr "\n" " "`
 
 # Version information
 version := `git describe --tags --exact-match 2>/dev/null || echo "0.0.1"`
