@@ -25,7 +25,7 @@ func HandleAPIError(err error, domain APIDomain) error {
 		case api.ErrorTypeRateLimit:
 			return fmt.Errorf("rate limit exceeded. Please wait before making more requests")
 		default:
-			return fmt.Errorf("API error: %s", bitbucketErr.Message)
+			return fmt.Errorf("API error: %s", bitbucketErr.UserMessage())
 		}
 	}
 

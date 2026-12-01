@@ -135,6 +135,26 @@ func TestParseErrorWithRequestID(t *testing.T) {
 	assert.Equal(t, "abc123", bbErr.RequestID)
 }
 
+func TestParseErrorFieldErrors(t *testing.T) {
+	body := `{"error": {"message": "Bad request", "fields": {"content.markup": "extra keys not allowed"}}}`
+	resp := &http.Response{
+		StatusCode: 400,
+		Status:     "400 Bad Request",
+		Body:       io.NopCloser(bytes.NewReader([]byte(body))),
+		Header:     make(http.Header),
+	}
+
+	err := ParseError(resp)
+	require.Error(t, err)
+
+	bbErr, ok := err.(*BitbucketError)
+	require.True(t, ok)
+	assert.Equal(t, "Bad request", bbErr.Message)
+	require.NotEmpty(t, bbErr.Fields)
+	assert.Equal(t, "extra keys not allowed", bbErr.Fields["content.markup"])
+	assert.Equal(t, "Bad request (content.markup: extra keys not allowed)", bbErr.UserMessage())
+}
+
 func TestBitbucketErrorMethods(t *testing.T) {
 	tests := []struct {
 		name       string
@@ -249,6 +269,18 @@ func TestErrorString(t *testing.T) {
 				Message: "Auth required",
 			},
 			expected: "authentication: Auth required",
+		},
+		{
+			name: "Error with field errors",
+			err: &BitbucketError{
+				Type:    ErrorTypeValidation,
+				Message: "Bad request",
+				Fields: map[string]interface{}{
+					"content.markup": "extra keys not allowed",
+					"content.html":   "extra keys not allowed",
+				},
+			},
+			expected: "validation: Bad request (content.html: extra keys not allowed; content.markup: extra keys not allowed)",
 		},
 	}
 

@@ -421,7 +421,6 @@ func TestPullRequestService_RequestChanges(t *testing.T) {
 		var requestBody RequestChangesRequest
 		err := json.NewDecoder(r.Body).Decode(&requestBody)
 		require.NoError(t, err)
-		assert.Equal(t, "pullrequest_comment", requestBody.Type)
 		assert.Equal(t, "Please fix the validation logic", requestBody.Content.Raw)
 
 		commentResponse := `{
@@ -473,7 +472,6 @@ func TestPullRequestService_AddComment(t *testing.T) {
 		var requestBody AddCommentRequest
 		err := json.NewDecoder(r.Body).Decode(&requestBody)
 		require.NoError(t, err)
-		assert.Equal(t, "pullrequest_comment", requestBody.Type)
 		assert.Equal(t, "This looks good to me!", requestBody.Content.Raw)
 
 		commentResponse := `{

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strings"
 )
 
@@ -32,14 +33,46 @@ type BitbucketError struct {
 	Raw        string    `json:"raw,omitempty"`
 	// Data carries the structured "error.data" object, e.g. which merge checks failed.
 	Data map[string]interface{} `json:"data,omitempty"`
+	// Fields carries "error.fields", e.g. which request keys Bitbucket rejected.
+	Fields map[string]interface{} `json:"fields,omitempty"`
 }
 
 // Error implements the error interface
 func (e *BitbucketError) Error() string {
 	if e.Detail != "" {
-		return fmt.Sprintf("%s: %s (%s)", e.Type, e.Message, e.Detail)
+		return fmt.Sprintf("%s: %s (%s)%s", e.Type, e.Message, e.Detail, e.fieldsSuffix())
 	}
-	return fmt.Sprintf("%s: %s", e.Type, e.Message)
+	return fmt.Sprintf("%s: %s%s", e.Type, e.Message, e.fieldsSuffix())
+}
+
+// UserMessage is the human-readable API error, including detail and field
+// errors when Bitbucket sent them. The CLI should print this instead of
+// Message alone, which is often just "Bad request".
+func (e *BitbucketError) UserMessage() string {
+	if e == nil {
+		return ""
+	}
+	msg := e.Message
+	if e.Detail != "" && e.Detail != e.Message {
+		msg += ": " + e.Detail
+	}
+	return msg + e.fieldsSuffix()
+}
+
+func (e *BitbucketError) fieldsSuffix() string {
+	if e == nil || len(e.Fields) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(e.Fields))
+	for k := range e.Fields {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, fmt.Sprintf("%s: %v", k, e.Fields[k]))
+	}
+	return " (" + strings.Join(parts, "; ") + ")"
 }
 
 // IsRetryable returns true if the error might be resolved by retrying
@@ -65,6 +98,7 @@ type BitbucketAPIError struct {
 		Message string                 `json:"message"`
 		Detail  string                 `json:"detail,omitempty"`
 		Data    map[string]interface{} `json:"data,omitempty"`
+		Fields  map[string]interface{} `json:"fields,omitempty"`
 	} `json:"error"`
 	Type      string `json:"type,omitempty"`
 	RequestID string `json:"request_id,omitempty"`
@@ -104,6 +138,7 @@ func ParseError(resp *http.Response) error {
 			RequestID:  getRequestID(resp),
 			Raw:        string(body),
 			Data:       apiError.Error.Data,
+			Fields:     apiError.Error.Fields,
 		}
 	}
 

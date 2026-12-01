@@ -239,12 +239,19 @@ type UpdatePullRequestRequest struct {
 	CloseSourceBranch *bool                     `json:"close_source_branch,omitempty"`
 }
 
-// AddCommentRequest represents a request to add a comment to a pull request
+// AddCommentRequest is the POST body for a new pull request comment.
+// Bitbucket only accepts content.raw (plus optional parent/inline). The
+// type/markup/html fields from a comment response are rejected as extra keys
+// with a generic "Bad request".
 type AddCommentRequest struct {
-	Type    string                     `json:"type"`
-	Content *PullRequestCommentContent `json:"content"`
-	Inline  *PullRequestCommentInline  `json:"inline,omitempty"`
-	Parent  *CommentParent             `json:"parent,omitempty"`
+	Content *CommentContent           `json:"content"`
+	Inline  *PullRequestCommentInline `json:"inline,omitempty"`
+	Parent  *CommentParent            `json:"parent,omitempty"`
+}
+
+// CommentContent is the write-side comment body. Only raw is allowed.
+type CommentContent struct {
+	Raw string `json:"raw"`
 }
 
 // CommentParent threads a new comment under an existing one. Bitbucket only needs
@@ -255,8 +262,7 @@ type CommentParent struct {
 
 // RequestChangesRequest represents a request to request changes on a pull request
 type RequestChangesRequest struct {
-	Type    string                     `json:"type"`
-	Content *PullRequestCommentContent `json:"content"`
+	Content *CommentContent `json:"content"`
 }
 
 // PullRequestActivity represents activity on a pull request

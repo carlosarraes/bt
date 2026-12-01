@@ -271,11 +271,7 @@ func (p *PullRequestService) RequestChanges(ctx context.Context, workspace, repo
 	endpoint := fmt.Sprintf("repositories/%s/%s/pullrequests/%d/request-changes", workspace, repoSlug, id)
 
 	request := &RequestChangesRequest{
-		Type: "pullrequest_comment",
-		Content: &PullRequestCommentContent{
-			Type: "text",
-			Raw:  comment,
-		},
+		Content: &CommentContent{Raw: comment},
 	}
 
 	var result PullRequestComment
@@ -292,12 +288,8 @@ func (p *PullRequestService) RequestChanges(ctx context.Context, workspace, repo
 // actually carries its parent - is verifiable without an HTTP round trip.
 func BuildAddCommentRequest(comment string, inline *PullRequestCommentInline, parentID *int) *AddCommentRequest {
 	request := &AddCommentRequest{
-		Type: "pullrequest_comment",
-		Content: &PullRequestCommentContent{
-			Type: "text",
-			Raw:  comment,
-		},
-		Inline: inline,
+		Content: &CommentContent{Raw: comment},
+		Inline:  inline,
 	}
 
 	if parentID != nil && *parentID > 0 {

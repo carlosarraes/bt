@@ -209,7 +209,7 @@ func (cmd *CommentCmd) addComment(ctx context.Context, prCtx *PRContext, prID in
 			case api.ErrorTypeRateLimit:
 				return nil, fmt.Errorf("rate limit exceeded. Please wait before making more requests")
 			default:
-				return nil, fmt.Errorf("API error: %s", bitbucketErr.Message)
+				return nil, fmt.Errorf("API error: %s", bitbucketErr.UserMessage())
 			}
 		}
 		return nil, fmt.Errorf("failed to add comment: %w", err)
